@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';connect-src 'self';form-action 'none';base-uri 'none'">
+<title>访问检测 · Luma</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#152948;background:radial-gradient(ellipse at 78% 19%,#f1e9ff 0,transparent 50%),radial-gradient(ellipse at 5% 20%,#c3dcff,transparent 62%),linear-gradient(125deg,#f2f8ff,#e1e9ff);font:16px/1.55 'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;display:grid;place-items:center;min-height:100vh;min-height:100svh;padding:24px 14px}main{width:min(100%,554px);border-radius:28px;background:#ffffffed;border:1px solid white;box-shadow:0 16px 66px #263e851a;overflow:hidden}header{position:relative;isolation:isolate;overflow:hidden;padding:28px 32px 24px;color:white;background:linear-gradient(128deg,#112956,#254a9d 69%,#5562d8)}
+header:before,header:after{content:'';position:absolute;z-index:-1;border:1px solid #acdcff87;box-shadow:0 0 32px #82fffb66,inset 0 10px 25px #a4f3ff55;width:320px;height:120px;top:56px;right:-163px;transform:rotate(-41deg);border-radius:50%}header:after{right:-148px;top:40px;transform:rotate(-58deg);box-shadow:0 0 26px #bbbdffaa}
+.brand{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:650;letter-spacing:2px;color:#deeeff}svg{width:27px;height:27px;flex:none}h1{font-size:28px;letter-spacing:1px;line-height:1.35;margin:18px 0 5px}header p{margin:0;color:#e2ecff;max-width:83%;font-size:15px}
+section{padding:10px 32px 26px}article{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:16px 0;border-bottom:1px solid #dfe6f2}h2{margin:0;font-size:16px;font-weight:600}small{display:block;margin-top:3px;color:#586b86;font-size:14px}b{white-space:nowrap;font-weight:550;font-size:14px;border-radius:8px;background:#eef1f7;color:#52637d;padding:4px 9px;font-variant-numeric:tabular-nums}
+[data-ok=true]{color:#04674e;background:#e1f6ef}[data-ok=false]{color:#99401c;background:#fff0d9}footer{font-size:14px;color:#53647f;margin-top:16px}nav{display:flex;gap:12px;margin-top:20px}button{font:inherit;font-size:15px;font-weight:600;background:#e9efff;border:0;color:#23468a;border-radius:12px;padding:12px;flex:1;cursor:pointer}button:first-child{color:white;background:#335cd5}button:disabled{opacity:.55;cursor:wait}button:focus-visible{outline:3px solid #8eb9ff;outline-offset:2px}textarea{width:100%;margin-top:15px;font:inherit;font-size:14px;padding:10px;border:1px solid #ccd9f2;border-radius:8px}
+@media(max-width:490px){header{padding:22px 20px}section{padding:6px 20px 22px}h1{font-size:25px}header p{max-width:94%}article{gap:10px}main{border-radius:21px}}
+</style></head>
+<body><main><header>
+<div class="brand"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="16" cy="16" r="13" opacity=".42"/><path d="M3 16h7l4-9 5 18 4-9h6"/></svg>LUMA · 访问检测</div>
+<h1 id="result" aria-live="polite">检测当前连接…</h1><p id="detail">只测试当前设备和网络，不需要输入密码。</p></header>
+<section><noscript>请用浏览器打开并启用 JavaScript。</noscript>
+<article><div><h2>网页打开</h2><small>本次页面载入用时</small></div><b id="page">检测中</b></article>
+<article><div><h2>模拟文件下载</h2><small id="hint">测试文件约 3.35 MB，包含随机字符</small></div><b id="file">等待</b></article>
+<article><div><h2>本地解密</h2><small>用临时密钥验证浏览器功能</small></div><b id="decrypt">等待</b></article>
+<article><div><h2>内容解压</h2><small>检查能否读取压缩内容</small></div><b id="unzip">等待</b></article>
+<nav><button id="again" disabled>重新检测</button><button id="copy" disabled>复制结果</button></nav>
+<textarea hidden id="manual" readonly rows="5" aria-label="检测结果"></textarea>
+<footer>本页仅使用模拟数据。检测结果留在本机，不会自动上传。每次重测都会重新下载测试文件。</footer></section></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),out=(id,txt)=>{$(id).textContent=txt};
+const seconds=ms=>Math.max(.01,ms/1000).toFixed(2)+' 秒';let report='';
+function statusOf(id,ok,value){$(id).dataset.ok=String(ok);out(id,value)}
+async function check(id,act){try{await act();statusOf(id,true,'通过');return true}catch{statusOf(id,false,'未通过');return false}}
+async function cryptoCheck(){
+ const c=crypto.subtle,bytes=new TextEncoder().encode('test'),iv=crypto.getRandomValues(new Uint8Array(12));
+ const material=await c.importKey('raw',crypto.getRandomValues(new Uint8Array(16)),'PBKDF2',false,['deriveKey']);
+ const k=await c.deriveKey({name:'PBKDF2',salt:crypto.getRandomValues(new Uint8Array(16)),iterations:600000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+ const algo={name:'AES-GCM',iv};const encrypted=await c.encrypt(algo,k,bytes);
+ if(new TextDecoder().decode(await c.decrypt(algo,k,encrypted))!=='test')throw Error()
+}
+async function unzipCheck(){
+ const gzip=Uint8Array.from(atob('H4sIAAAAAAAACstIzcnJBwCGphA2BQAAAA=='),c=>c.charCodeAt(0));
+ const txt=await new Response(new Blob([gzip]).stream().pipeThrough(new DecompressionStream('gzip'))).text();if(txt!=='hello')throw Error()
+}
+async function download(){
+ const start=performance.now(),ac=new AbortController(),t=setTimeout(()=>ac.abort(),22000);
+ try{
+  const response=await fetch('./sample.txt?run='+Date.now(),{signal:ac.signal,cache:'no-store',credentials:'omit',redirect:'error'});
+  if(!response.ok)throw Error();const buf=await response.arrayBuffer(),time=performance.now()-start;
+  if(buf.byteLength!==3352713)throw Error('size');
+  if(window.crypto&&crypto.subtle){
+   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buf)),n=>n.toString(16).padStart(2,'0')).join('');
+   if(hash!=='7e923a7610dc66e4dad282fd047ff9ca9bfee0821a9b8f91ed44c946bfa8ed8a')throw Error('size');
+   out('hint','3.35 MB 模拟文件已校验完整')
+  }else out('hint','3.35 MB 模拟文件已下载，无法核对摘要');
+  statusOf('file',true,seconds(time));return true
+ }catch(e){statusOf('file',false,e.name==='AbortError'?'超时':e.message==='size'?'校验异常':'未完成');out('hint','可换用另一条网络再试一次');return false}
+ finally{clearTimeout(t)}
+}
+async function run(){
+ $('again').disabled=$('copy').disabled=true;$('manual').hidden=true;out('copy','复制结果');
+ for(const id of ['file','decrypt','unzip']){$(id).removeAttribute('data-ok');out(id,'检测中')}
+ out('result','检测当前连接…');out('detail','只测试当前设备和网络，不需要输入密码。');out('hint','正在下载约 3.35 MB 的模拟文件');
+ const [net,cryptoOk,zipOk]=await Promise.all([download(),check('decrypt',cryptoCheck),check('unzip',unzipCheck)]);
+ out('result',!net?'网页已打开，下载异常':!cryptoOk||!zipOk?'浏览器兼容性不足':'当前连接检测通过');
+ out('detail',!net?'请重试或换网络对比。':!cryptoOk||!zipOk?'建议使用新版 Edge 或 Chrome 重试。':'此设备能下载模拟文件，并能在本地解密和解压。');
+ report=['Luma 访问检测 · '+new Date().toLocaleString('zh-CN'),$('result').textContent,...Array.from(document.querySelectorAll('article'),el=>el.querySelector('h2').textContent+' '+el.querySelector('b').textContent)].join('\n');
+ $('again').disabled=$('copy').disabled=false
+}
+$('again').onclick=run;$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(report);out('copy','已复制')}catch{$('manual').hidden=false;$('manual').value=report;$('manual').select()}};
+window.addEventListener('load',()=>{const perf=performance.getEntriesByType('navigation')[0];statusOf('page',true,seconds(perf&&perf.domComplete||performance.now()));run()});
+</script></body></html>
